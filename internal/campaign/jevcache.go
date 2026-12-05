@@ -75,7 +75,7 @@ func (c *cachingEvaluator) Evaluate(ctx context.Context, req jev.Request) (jev.R
 	// against the build it replaced (ADR 0029), here and in the answer record
 	// (ADR 0042).
 	if req.Model == "" {
-		req.Model = jev.Model
+		req.Model = jev.ActiveModel()
 	}
 	digest, err := jev.Digest(req)
 	if err != nil {

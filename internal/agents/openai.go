@@ -24,6 +24,19 @@ const (
 	DefaultOpenRouterBaseURL = "https://openrouter.ai/api/v1"
 )
 
+// EnvOptimizerBaseURL and EnvOptimizerAPIKey point the optimizer alone at its
+// own OpenAI-compatible endpoint, such as a local llama-server, Ollama or vLLM
+// serving /v1/responses. Jev (analyst, reviewer, explorer) keeps its own
+// endpoint (OPENROUTER_BASE_URL, or GOTORQUE_JEV_BASE_URL): a local server
+// cannot answer System One, so one shared variable could not send the
+// optimizer to a local server without taking Jev with it. A local server needs
+// no key, so the key is optional whenever the optimizer has its own base URL.
+const (
+	EnvOptimizerBaseURL = "GOTORQUE_OPTIMIZER_BASE_URL"
+	EnvOptimizerAPIKey  = "GOTORQUE_OPTIMIZER_API_KEY" //nolint:gosec // environment variable name, not a credential value
+	localPlaceholderKey = "local"
+)
+
 type OpenAIProvider struct {
 	APIKey  string
 	BaseURL string
@@ -44,7 +57,15 @@ type OpenAIProvider struct {
 }
 
 func NewOpenAIProviderFromEnvironment() OpenAIProvider {
-	return OpenAIProvider{APIKey: os.Getenv(EnvAPIKey), BaseURL: os.Getenv(EnvBaseURL), Model: ModelFromEnvironment(), Reasoning: ReasoningFromEnvironment(), Usage: NewUsageCollector()}
+	key, base := os.Getenv(EnvAPIKey), os.Getenv(EnvBaseURL)
+	if own := os.Getenv(EnvOptimizerBaseURL); own != "" {
+		// The OpenRouter key is never sent to a separate endpoint.
+		base, key = own, os.Getenv(EnvOptimizerAPIKey)
+		if key == "" {
+			key = localPlaceholderKey
+		}
+	}
+	return OpenAIProvider{APIKey: key, BaseURL: base, Model: ModelFromEnvironment(), Reasoning: ReasoningFromEnvironment(), Usage: NewUsageCollector()}
 }
 
 // endpoint resolves the base URL every caller must use. It exists so model

@@ -1446,6 +1446,30 @@ is below `MaxOutputTokens` (32768, what the optimizer requests).
 Such a model would otherwise fail every call with a client error at request
 time. A model that does not advertise the field passes.
 
+### Separate endpoints
+
+`GOTORQUE_OPTIMIZER_BASE_URL` sends the optimizer alone to its own
+OpenAI-compatible endpoint, with `GOTORQUE_OPTIMIZER_API_KEY` as its key
+(a placeholder when unset, since a local server needs none). The OpenRouter key
+is never sent to that endpoint. The same preflight applies: the model must be
+listed by the endpoint's `/models`.
+
+`GOTORQUE_JEV_BASE_URL` and `GOTORQUE_JEV_API_KEY` do the same for Jev; the
+client appends `/systemone` as it does for OpenRouter. `GOTORQUE_JEV_MODEL`
+replaces the pinned build (`jev.ActiveModel`): requests carry it, the answer
+cache and record key on it, and the build check compares against it, accepting
+a vendor-prefixed form of the same id. Every baseline and canary was measured
+on the pinned build via TypeSafe, so an override drops the provider pin, the
+canary is expected to drift (`GOTORQUE_JEV_ALLOW_DRIFT`), and its answers are
+not comparable with campaigns on the pinned build; run it with
+`--jev-answers off`.
+
+First run (2026-12-05, gojq, darwin, provisional): Qwen4-35B-A3B Q4_K_M on
+llama-server (M4 Pro, 42-43 tok/s) as the optimizer and Jev 1.14 on OpenCode Go.
+Six attempts, one accepted (3.6% wall time). All six optimizer answers decoded,
+in 6-59 s each, with no stall, timeout or re-ask; Jev 1.14's canary moved at
+most 0.11 from the 1.13 baseline.
+
 Reasoning effort is optional: `GOTORQUE_REASONING_OPTIMIZER` takes
 `low`, `medium` or `high`, and anything else fails the preflight. ADK's
 openaimodel maps only `MaxOutputTokens` onto the Responses API request, never

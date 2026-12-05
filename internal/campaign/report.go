@@ -171,13 +171,13 @@ func writeReportHeader(b *strings.Builder, state State) {
 	}
 	fmt.Fprintf(b, "- Repository: `%s`\n- Build: `%s`\n- Revision: `%s`\n- Go: `%s`\n- CPU: `%s`\n- Build flags: `%s`\n", state.Repository, state.Build.Describe(), state.Environment.Revision, state.Environment.GoVersion, state.Environment.CPU, strings.Join(state.Environment.BuildFlags, " "))
 	if state.Analyst == AnalystJev {
-		fmt.Fprintf(b, "- Analyst: Jev cause classification (`%s`), not a model role\n", jev.Model)
+		fmt.Fprintf(b, "- Analyst: Jev cause classification (`%s`), not a model role\n", jev.ActiveModel())
 	}
 	if state.Reviewer == ReviewerJev {
-		fmt.Fprintf(b, "- Reviewer: Jev behaviour-hazard checks (`%s`), not a model role\n", jev.Model)
+		fmt.Fprintf(b, "- Reviewer: Jev behaviour-hazard checks (`%s`), not a model role\n", jev.ActiveModel())
 	}
 	if state.Explorer == ExplorerJev {
-		fmt.Fprintf(b, "- Explorer: the target's own options, judged by Jev (`%s`); discovery also sampled: %s\n", jev.Model, orNone(strings.Join(state.DiscoveryWorkloads, "; ")))
+		fmt.Fprintf(b, "- Explorer: the target's own options, judged by Jev (`%s`); discovery also sampled: %s\n", jev.ActiveModel(), orNone(strings.Join(state.DiscoveryWorkloads, "; ")))
 	}
 	if state.JevAnswersPath != "" {
 		fmt.Fprintf(b, "- Jev answers: reused across campaigns from the record at `%s` (ADR 0042)\n", state.JevAnswersPath)
