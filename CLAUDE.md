@@ -324,9 +324,12 @@ reasoning effort) and why each defaults as it does are in
 `docs/architecture.md` ("Model routing"); the code is
 `internal/agents/routing.go` and `openai.go`. Two facts no single file states:
 
-- Jev and the optimizer share one OpenRouter account and `OPENROUTER_API_KEY`,
-  so an empty balance or a revoked key takes out every role at once; a code
-  path that treats a Jev failure as independent of the optimizer's is wrong.
+- By default Jev and the optimizer share one OpenRouter account and
+  `OPENROUTER_API_KEY`, so an empty balance or a revoked key takes out every
+  role at once; a code path that treats a Jev failure as independent of the
+  optimizer's is wrong. `GOTORQUE_OPTIMIZER_BASE_URL` and
+  `GOTORQUE_JEV_BASE_URL` can split them (`docs/architecture.md`, "Separate
+  endpoints").
 - Credentials are never persisted into campaign state.
 - Jev's answers are stable across campaigns only because of the answer record
   (`internal/campaign/jevanswers.go`, ADR 0042), not because of the campaign

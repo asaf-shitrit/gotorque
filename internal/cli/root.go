@@ -218,7 +218,7 @@ func attachJev(ctx context.Context, out io.Writer, roles *agents.Set, f optimize
 		}
 		roles.Jev = evaluator
 	}
-	_, err := fmt.Fprintf(out, "analyst, reviewer and explorer: Jev (%s)\n", jev.Model)
+	_, err := fmt.Fprintf(out, "analyst, reviewer and explorer: Jev (%s)\n", jev.ActiveModel())
 	return err
 }
 

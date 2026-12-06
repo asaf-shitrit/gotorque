@@ -42,6 +42,29 @@ const (
 	pinnedProvider = "TypeSafe"
 )
 
+// GOTORQUE_JEV_BASE_URL and GOTORQUE_JEV_API_KEY send Jev to another System
+// One endpoint than the optimizer's, such as OpenCode Go
+// (https://opencode.ai/inference/go/systemone/v1). GOTORQUE_JEV_MODEL replaces
+// the pinned build (e.g. "jev-1.14"): an experiment, not a measured setup.
+// Every baseline and canary in this package was measured against Model via
+// TypeSafe, so with an override the provider pin is dropped, the canary will
+// likely report drift (GOTORQUE_JEV_ALLOW_DRIFT downgrades it), and answers
+// are not comparable with campaigns run on the pinned build.
+const (
+	EnvJevBaseURL = "GOTORQUE_JEV_BASE_URL"
+	EnvJevAPIKey  = "GOTORQUE_JEV_API_KEY" //nolint:gosec // environment variable name, not a credential value
+	EnvJevModel   = "GOTORQUE_JEV_MODEL"
+)
+
+// ActiveModel is the build requests are sent to and answers are checked
+// against: GOTORQUE_JEV_MODEL when set, otherwise the pinned Model.
+func ActiveModel() string {
+	if m := os.Getenv(EnvJevModel); m != "" {
+		return m
+	}
+	return Model
+}
+
 // Question is one typed question. gotorque sends only "noul" questions, whose
 // criteria define what the true and false answers mean. OpenRouter's System
 // One API also accepts "choice" and "score" but rejects "boolean" outright
@@ -138,6 +161,10 @@ type Client struct {
 }
 
 func NewClientFromEnvironment() Client {
+	if base := os.Getenv(EnvJevBaseURL); base != "" {
+		// The OpenRouter key is never sent to a separate endpoint.
+		return Client{APIKey: os.Getenv(EnvJevAPIKey), BaseURL: base}
+	}
 	return Client{APIKey: os.Getenv(EnvAPIKey), BaseURL: os.Getenv(EnvBaseURL)}
 }
 
@@ -167,10 +194,10 @@ func (c Client) backoff() []time.Duration {
 // Evaluate sends req, retrying throttled and transient failures.
 func (c Client) Evaluate(ctx context.Context, req Request) (Response, error) {
 	if c.APIKey == "" {
-		return Response{}, errors.New(EnvAPIKey + " is required for Jev")
+		return Response{}, errors.New(EnvAPIKey + " (or " + EnvJevAPIKey + " with " + EnvJevBaseURL + ") is required for Jev")
 	}
 	if req.Model == "" {
-		req.Model = Model
+		req.Model = ActiveModel()
 	}
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -239,13 +266,25 @@ func (c Client) post(ctx context.Context, body []byte) (Response, bool, error) {
 // accepted, since that is not evidence of a wrong build or provider, just of
 // not knowing.
 func checkBuildAndProvider(resp Response) error {
-	if resp.Model != "" && resp.Model != Model {
-		return fmt.Errorf("answered by build %q, not the pinned build %q; refusing an answer no baseline or canary was measured against", resp.Model, Model)
+	want := ActiveModel()
+	if resp.Model != "" && resp.Model != want && !sameBuild(resp.Model, want) {
+		return fmt.Errorf("answered by build %q, not the pinned build %q; refusing an answer no baseline or canary was measured against", resp.Model, want)
+	}
+	if want != Model {
+		// An overridden build was never measured via TypeSafe; the provider
+		// pin only guards the measured setup.
+		return nil
 	}
 	if resp.Provider != "" && resp.Provider != pinnedProvider {
 		return fmt.Errorf("answered through provider %q, not %q; refusing an answer the baseline was never measured against", resp.Provider, pinnedProvider)
 	}
 	return nil
+}
+
+// sameBuild accepts a gateway that reports the build with a vendor prefix
+// ("typesafe/jev-1.14") for a requested bare id ("jev-1.14"), or the reverse.
+func sameBuild(got, want string) bool {
+	return strings.HasSuffix(got, "/"+want) || strings.HasSuffix(want, "/"+got)
 }
 
 func retryable(status int) bool {

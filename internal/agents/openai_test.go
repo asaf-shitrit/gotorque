@@ -128,3 +128,21 @@ func TestStreamIdleTimeoutLeavesRoomForTheLadder(t *testing.T) {
 		t.Fatalf("a fully stalled ladder would exceed the 20m agent deadline")
 	}
 }
+
+func TestOptimizerEndpointOverride(t *testing.T) {
+	t.Setenv(EnvAPIKey, "sk-or")
+	t.Setenv(EnvBaseURL, "https://openrouter.ai/api/v1")
+	t.Setenv(EnvOptimizerBaseURL, "http://127.0.0.1:8080/v1")
+	t.Setenv(EnvOptimizerAPIKey, "")
+	provider := NewOpenAIProviderFromEnvironment()
+	require.Equal(t, "http://127.0.0.1:8080/v1", provider.endpoint())
+	require.Equal(t, localPlaceholderKey, provider.APIKey, "the OpenRouter key must not reach a separate endpoint")
+
+	t.Setenv(EnvOptimizerAPIKey, "own-key")
+	require.Equal(t, "own-key", NewOpenAIProviderFromEnvironment().APIKey)
+
+	t.Setenv(EnvOptimizerBaseURL, "")
+	provider = NewOpenAIProviderFromEnvironment()
+	require.Equal(t, "sk-or", provider.APIKey)
+	require.Equal(t, "https://openrouter.ai/api/v1", provider.endpoint())
+}

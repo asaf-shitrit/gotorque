@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // systemOne serves the given status and body for each successive call,
@@ -364,4 +366,27 @@ func TestStubAnswersEveryQuestion(t *testing.T) {
 	if _, err := Rank(resp.Answers); err != nil {
 		t.Errorf("stub answers do not rank: %v", err)
 	}
+}
+
+func TestJevEndpointAndModelOverride(t *testing.T) {
+	var gotModel, gotAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req Request
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		gotModel, gotAuth = req.Model, r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"model":"opencode/jev-1.14","provider":"OpenCode","answers":{"q":{"type":"noul","noul":0.9}}}`))
+	}))
+	defer srv.Close()
+	t.Setenv(EnvAPIKey, "sk-or")
+	t.Setenv(EnvJevBaseURL, srv.URL)
+	t.Setenv(EnvJevAPIKey, "go-key")
+	t.Setenv(EnvJevModel, "jev-1.14")
+	_, err := NewClientFromEnvironment().Evaluate(context.Background(), Request{})
+	require.NoError(t, err)
+	require.Equal(t, "jev-1.14", gotModel)
+	require.Equal(t, "Bearer go-key", gotAuth, "the OpenRouter key must not reach a separate endpoint")
+
+	t.Setenv(EnvJevModel, "")
+	_, err = NewClientFromEnvironment().Evaluate(context.Background(), Request{})
+	require.ErrorContains(t, err, "not the pinned build")
 }

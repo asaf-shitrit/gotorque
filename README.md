@@ -99,7 +99,8 @@ gotorque verify <campaign-dir>      # re-measure its accepted patches
 give up for its improvement; `--history <dir>` skips targets an earlier
 campaign on the same revision already measured.
 
-`--adk` needs `OPENROUTER_API_KEY` for both the optimizer model and Jev. Without
+`--adk` needs `OPENROUTER_API_KEY` for both the optimizer model and Jev, unless
+each role is given its own endpoint (see "Separate endpoints" below). Without
 an endpoint, `--adk-stub` runs the full pipeline with a stub optimizer and a
 no-network Jev stub, which makes it usable in CI. Resume an interrupted campaign
 with `optimize --resume <dir> --adk`.
@@ -187,3 +188,21 @@ with hand-written notes.
 Architecture details are in [docs/architecture.md](docs/architecture.md).
 To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 License: MIT ([LICENSE](LICENSE)).
+
+## Separate endpoints
+
+Each role can leave OpenRouter on its own. The optimizer reads
+`GOTORQUE_OPTIMIZER_BASE_URL` and an optional `GOTORQUE_OPTIMIZER_API_KEY`, so a
+local OpenAI-compatible server that serves `/v1/responses` (llama-server, Ollama,
+vLLM) can drive it. Jev reads `GOTORQUE_JEV_BASE_URL` and
+`GOTORQUE_JEV_API_KEY`, for another System One endpoint such as OpenCode Go.
+`GOTORQUE_JEV_MODEL` replaces the pinned Jev build; that is an experiment, not a
+measured setup (see `docs/architecture.md`, "Separate endpoints").
+
+```sh
+GOTORQUE_OPTIMIZER_BASE_URL=http://127.0.0.1:8080/v1 \
+GOTORQUE_MODEL_OPTIMIZER=ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M \
+GOTORQUE_JEV_BASE_URL=https://opencode.ai/inference/go/systemone/v1 \
+GOTORQUE_JEV_API_KEY=... GOTORQUE_JEV_MODEL=jev-1.14 GOTORQUE_JEV_ALLOW_DRIFT=1 \
+gotorque optimize --repo ../gojq --manifest targets/gojq/manifest.json --adk --jev-answers off
+```
