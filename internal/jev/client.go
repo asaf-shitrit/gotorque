@@ -8,6 +8,7 @@ package jev
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,12 +21,16 @@ import (
 	"time"
 )
 
-// Model is the exact Jev build every request is pinned to, and the only value
-// Evaluate accepts as a matching answer (see Client.post). EnvAPIKey and
-// EnvBaseURL name the only credential and endpoint inputs; the key is never
-// written to campaign state.
+// Model is the default build: tev1-16k, a local System One decision model
+// served by Ollama (ADR 0049), reached at OllamaBaseURL with no key. Jev113 is
+// TypeSafe's Jev, the build gotorque used before, reached through OpenRouter
+// with OPENROUTER_API_KEY and OPENROUTER_BASE_URL; GOTORQUE_JEV_MODEL selects
+// it. Evaluate accepts an answer only from the active build (see Client.post),
+// and keys are never written to campaign state.
 const (
-	Model          = "typesafe/jev-1.13-20260917"
+	Model          = Tev116k
+	Jev113         = "typesafe/jev-1.13-20260917"
+	OllamaBaseURL  = "http://localhost:11434/v1"
 	EnvAPIKey      = "OPENROUTER_API_KEY" //nolint:gosec // environment variable name, not a credential value
 	EnvBaseURL     = "OPENROUTER_BASE_URL"
 	DefaultBaseURL = "https://openrouter.ai/api/v1"
@@ -35,21 +40,24 @@ const (
 	// unconditionally, since nothing recorded is valid for any build or
 	// provider other than the one it was measured against.
 	EnvAllowDrift = "GOTORQUE_JEV_ALLOW_DRIFT"
-	// pinnedProvider is the only provider gotorque accepts an answer from.
-	// OpenRouter's System One API can in principle route a model id to more
-	// than one upstream; TypeSafe is the only one that serves Jev, and every
-	// baseline and canary in this package is only valid for its answers.
+	// pinnedProvider is the only provider gotorque accepts Jev113's answers
+	// from. OpenRouter's System One API can in principle route a model id to
+	// more than one upstream; TypeSafe is the only one that serves Jev, and
+	// Jev113's baselines and canary are only valid for its answers.
 	pinnedProvider = "TypeSafe"
+	// localKey stands in for a key on endpoints that need none, such as
+	// Ollama, so Evaluate's missing-key guard keeps catching a forgotten
+	// OpenRouter key.
+	localKey = "local"
 )
 
-// GOTORQUE_JEV_BASE_URL and GOTORQUE_JEV_API_KEY send Jev to another System
-// One endpoint than the optimizer's, such as OpenCode Go
-// (https://opencode.ai/inference/go/systemone/v1). GOTORQUE_JEV_MODEL replaces
-// the pinned build (e.g. "jev-1.14"): an experiment, not a measured setup.
-// Every baseline and canary in this package was measured against Model via
-// TypeSafe, so with an override the provider pin is dropped, the canary will
-// likely report drift (GOTORQUE_JEV_ALLOW_DRIFT downgrades it), and answers
-// are not comparable with campaigns run on the pinned build.
+// GOTORQUE_JEV_BASE_URL and GOTORQUE_JEV_API_KEY send Jev to any System One
+// endpoint, such as another Ollama host or OpenCode Go
+// (https://opencode.ai/inference/go/systemone/v1). GOTORQUE_JEV_MODEL picks
+// the build. A build with a measured profile (profiles.go) is scored against
+// its own numbers; any other is scored against Model's, its canary will
+// likely drift (GOTORQUE_JEV_ALLOW_DRIFT downgrades that), and its answers are
+// not comparable with campaigns on a measured build.
 const (
 	EnvJevBaseURL = "GOTORQUE_JEV_BASE_URL"
 	EnvJevAPIKey  = "GOTORQUE_JEV_API_KEY" //nolint:gosec // environment variable name, not a credential value
@@ -57,7 +65,7 @@ const (
 )
 
 // ActiveModel is the build requests are sent to and answers are checked
-// against: GOTORQUE_JEV_MODEL when set, otherwise the pinned Model.
+// against: GOTORQUE_JEV_MODEL when set, otherwise Model.
 func ActiveModel() string {
 	if m := os.Getenv(EnvJevModel); m != "" {
 		return m
@@ -160,12 +168,32 @@ type Client struct {
 	Backoff []time.Duration
 }
 
+// NewClientFromEnvironment resolves the endpoint: GOTORQUE_JEV_BASE_URL when
+// set, OpenRouter for a TypeSafe build, and local Ollama otherwise. The
+// OpenRouter key is only ever sent to OpenRouter's endpoint.
 func NewClientFromEnvironment() Client {
 	if base := os.Getenv(EnvJevBaseURL); base != "" {
-		// The OpenRouter key is never sent to a separate endpoint.
-		return Client{APIKey: os.Getenv(EnvJevAPIKey), BaseURL: base}
+		return Client{APIKey: cmp.Or(os.Getenv(EnvJevAPIKey), localKey), BaseURL: base}
 	}
-	return Client{APIKey: os.Getenv(EnvAPIKey), BaseURL: os.Getenv(EnvBaseURL)}
+	if onOpenRouter(ActiveModel()) {
+		return Client{APIKey: os.Getenv(EnvAPIKey), BaseURL: os.Getenv(EnvBaseURL)}
+	}
+	return Client{APIKey: localKey, BaseURL: OllamaBaseURL}
+}
+
+// localHint names the usual cause when the default local endpoint cannot be
+// reached: Ollama is not running, or the build has not been created.
+func (c Client) localHint() string {
+	if c.BaseURL != OllamaBaseURL {
+		return ""
+	}
+	return " (is `ollama serve` running with " + ActiveModel() + "? see docs/adr/0049)"
+}
+
+// onOpenRouter reports whether a build is TypeSafe's, served only through
+// OpenRouter's System One API.
+func onOpenRouter(model string) bool {
+	return strings.HasPrefix(model, "typesafe/")
 }
 
 func (c Client) endpoint() string {
@@ -239,7 +267,7 @@ func (c Client) post(ctx context.Context, body []byte) (Response, bool, error) {
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpResp, err := c.httpClient().Do(httpReq)
 	if err != nil {
-		return Response{}, ctx.Err() == nil, fmt.Errorf("request to Jev: %w", err)
+		return Response{}, ctx.Err() == nil, fmt.Errorf("request to Jev: %w%s", err, c.localHint())
 	}
 	defer func() { _ = httpResp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(httpResp.Body, 1<<20))
@@ -247,7 +275,7 @@ func (c Client) post(ctx context.Context, body []byte) (Response, bool, error) {
 		return Response{}, true, fmt.Errorf("read Jev response: %w", err)
 	}
 	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
-		return Response{}, retryable(httpResp.StatusCode), fmt.Errorf("OpenRouter returned HTTP %d for Jev: %s", httpResp.StatusCode, gatewayMessage(data))
+		return Response{}, retryable(httpResp.StatusCode), fmt.Errorf("endpoint returned HTTP %d for Jev: %s", httpResp.StatusCode, gatewayMessage(data))
 	}
 	var resp Response
 	if err := json.Unmarshal(data, &resp); err != nil {
@@ -270,21 +298,23 @@ func checkBuildAndProvider(resp Response) error {
 	if resp.Model != "" && resp.Model != want && !sameBuild(resp.Model, want) {
 		return fmt.Errorf("answered by build %q, not the pinned build %q; refusing an answer no baseline or canary was measured against", resp.Model, want)
 	}
-	if want != Model {
-		// An overridden build was never measured via TypeSafe; the provider
-		// pin only guards the measured setup.
+	p, measured := profiles[profileKey(want)]
+	if !measured || p.provider == "" {
+		// Only Jev113 was measured through a named provider.
 		return nil
 	}
-	if resp.Provider != "" && resp.Provider != pinnedProvider {
-		return fmt.Errorf("answered through provider %q, not %q; refusing an answer the baseline was never measured against", resp.Provider, pinnedProvider)
+	if provider := p.provider; resp.Provider != "" && resp.Provider != provider {
+		return fmt.Errorf("answered through provider %q, not %q; refusing an answer the baseline was never measured against", resp.Provider, provider)
 	}
 	return nil
 }
 
 // sameBuild accepts a gateway that reports the build with a vendor prefix
-// ("typesafe/jev-1.14") for a requested bare id ("jev-1.14"), or the reverse.
+// ("typesafe/jev-1.14") for a requested bare id ("jev-1.14"), or the reverse,
+// and Ollama's default ":latest" tag on either side.
 func sameBuild(got, want string) bool {
-	return strings.HasSuffix(got, "/"+want) || strings.HasSuffix(want, "/"+got)
+	got, want = profileKey(got), profileKey(want)
+	return got == want || strings.HasSuffix(got, "/"+want) || strings.HasSuffix(want, "/"+got)
 }
 
 func retryable(status int) bool {
@@ -410,5 +440,5 @@ func (Stub) Evaluate(_ context.Context, req Request) (Response, error) {
 	for id, q := range req.Questions {
 		answers[id] = Answer{Type: q.Type, Probability: 0.5}
 	}
-	return Response{Model: Model, Provider: pinnedProvider, Answers: answers}, nil
+	return Response{Model: Model, Answers: answers}, nil
 }

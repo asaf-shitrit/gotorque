@@ -20,8 +20,11 @@ COVER_FLAGS := -coverprofile=$(COVERAGE_PROFILE) -coverpkg=$(COVERPKG)
 # them made the gate pass on macOS and fail on the identical commit in Linux CI.
 # The pattern matches by name, so a helper only an adapter calls takes the prefix;
 # what the adapters return is judged in profile.Classify, which is covered
-# everywhere. Override with `make crap CRAP_EXCLUDE=` to see every function.
-CRAP_EXCLUDE ?= --exclude '(sampleMacOS|sampleLinuxPerf)'
+# everywhere. scripts/ holds standalone `go run` tools behind `//go:build ignore`
+# (scripts/jevbench/fnchange.go): they belong to no package, so `go test` cannot
+# reach them and their 0% says nothing about the harness. The pattern matches
+# their file path. Override with `make crap CRAP_EXCLUDE=` to see every function.
+CRAP_EXCLUDE ?= --exclude '(sampleMacOS|sampleLinuxPerf|scripts/)'
 CRAP_SCAN := go run $(GO_CRAP) scan . --coverage-profile $(COVERAGE_PROFILE) \
 	--threshold $(CRAP_THRESHOLD) --no-progress $(CRAP_EXCLUDE)
 

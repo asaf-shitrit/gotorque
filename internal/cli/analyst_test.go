@@ -26,8 +26,7 @@ func TestAttachJevPreflightsTheGateway(t *testing.T) {
 		_, _ = w.Write([]byte(`{"answers":{"ok":{"type":"boolean","probability":1}}}`))
 	}))
 	defer srv.Close()
-	t.Setenv(jev.EnvAPIKey, "key")
-	t.Setenv(jev.EnvBaseURL, srv.URL)
+	t.Setenv(jev.EnvJevBaseURL, srv.URL)
 	// This stub answers every question with the same fixed probability, so
 	// Preflight's canary and release-date checks see drift against jev's
 	// real recorded values; the override downgrades that to a warning, which
@@ -39,10 +38,13 @@ func TestAttachJevPreflightsTheGateway(t *testing.T) {
 	roles := &agents.Set{}
 	require.NoError(t, attachJev(context.Background(), &out, roles, optimizeFlags{runADK: true}))
 	require.IsType(t, jev.Client{}, roles.Jev)
-	require.Contains(t, out.String(), "analyst, reviewer and explorer: Jev (typesafe/jev-1.13-20260917)")
+	require.Contains(t, out.String(), "analyst, reviewer and explorer: Jev (tev1-16k)")
 }
 
 func TestAttachJevStopsOnAFailedPreflight(t *testing.T) {
+	// Jev 1.13 is the opt-in build that needs an OpenRouter key.
+	t.Setenv(jev.EnvJevModel, jev.Jev113)
+	t.Setenv(jev.EnvJevBaseURL, "")
 	t.Setenv(jev.EnvAPIKey, "")
 	roles := &agents.Set{}
 	err := attachJev(context.Background(), io.Discard, roles, optimizeFlags{runADK: true})
@@ -61,4 +63,23 @@ func TestRequireJevCampaign(t *testing.T) {
 
 	require.NoError(t, requireJevCampaign(campaign.State{ADKMode: "live", Analyst: campaign.AnalystJev}, f))
 	require.NoError(t, requireJevCampaign(campaign.State{}, f))
+}
+
+// Each Jev build ranks against its own baselines, so a campaign resumes only
+// on the build that started it; a campaign saved before the build was
+// recorded ran Jev 1.13.
+func TestRequireJevCampaignKeepsTheBuild(t *testing.T) {
+	t.Setenv(jev.EnvJevModel, "")
+	f := optimizeFlags{resume: "campaign-dir", runADK: true}
+	jevState := campaign.State{ADKMode: "live", Analyst: campaign.AnalystJev}
+	err := requireJevCampaign(jevState, f)
+	require.ErrorContains(t, err, "ran Jev build "+jev.Jev113)
+	require.ErrorContains(t, err, jev.EnvJevModel+"="+jev.Jev113)
+
+	jevState.JevModel = jev.Tev116k
+	require.NoError(t, requireJevCampaign(jevState, f))
+
+	t.Setenv(jev.EnvJevModel, jev.Jev113)
+	require.Error(t, requireJevCampaign(jevState, f))
+	require.NoError(t, requireJevCampaign(jevState, optimizeFlags{resume: "campaign-dir", runADKStub: true}))
 }

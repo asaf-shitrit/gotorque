@@ -50,7 +50,8 @@ gotorque scorecard <campaign-dir>...
 `--adk-stub` runs the whole pipeline with a stub optimizer and `jev.Stub` and
 no network. That is the fast way to exercise engine changes end to end, and it is
 what CI runs. `--adk` is the optimizer model via OpenRouter plus Jev; it needs
-`OPENROUTER_API_KEY` (see `.env`, gitignored) and spends tokens.
+`OPENROUTER_API_KEY` (see `.env`, gitignored), spends tokens, and by default
+expects Ollama serving `tev1-16k` locally for Jev (ADR 0049).
 
 ## Lint gates
 
@@ -144,9 +145,10 @@ Package map:
 - `internal/agents`: the optimizer agent, OpenAI-compatible provider, model
   routing, and the model-boundary leniency layer (`fence.go`, `decode.go`,
   `types.go`). This layer only removes parse failures; it never relaxes policy.
-- `internal/jev`: TypeSafe Jev client (OpenRouter's System One API,
-  `/systemone`, pinned to an exact build), the seven cause questions, their
-  measured baseline, and the pure ranking used by the analyst
+- `internal/jev`: System One client (`/systemone`; local Ollama `tev1-16k` by
+  default, TypeSafe Jev 1.13 on OpenRouter as an opt-in, each pinned to an
+  exact build with its own profile), the seven cause questions, their
+  measured baselines, and the pure ranking used by the analyst
   (`internal/campaign/causes.go` is the analyst node itself), plus the
   reviewer's hazard questions and the explorer's option question.
 - `internal/workload`: reads the boolean options a target's source declares,
@@ -263,8 +265,9 @@ Package map:
   rejections. Every rule must pass the recorded patches that built, so replay
   them before tightening one; a false rejection costs a good candidate.
 - Jev baseline (`internal/jev/baseline.go`): valid only for the exact question
-  text and state template. `TestBaselineMatchesQuestions` fails on any edit;
-  re-measure with `TestLiveBaseline` rather than pasting a new digest. Never
+  text and state template, per build (`profiles.go`).
+  `TestBaselineMatchesQuestions` fails on any edit; re-measure every profiled
+  build with `TestLiveBaseline` rather than pasting a new digest. Never
   add the profile to Jev's state: it drags every answer toward what the
   profile is dominated by.
 - Function-source transport (`internal/campaign/function_source.go`, ADR
@@ -324,12 +327,15 @@ reasoning effort) and why each defaults as it does are in
 `docs/architecture.md` ("Model routing"); the code is
 `internal/agents/routing.go` and `openai.go`. Two facts no single file states:
 
-- By default Jev and the optimizer share one OpenRouter account and
-  `OPENROUTER_API_KEY`, so an empty balance or a revoked key takes out every
-  role at once; a code path that treats a Jev failure as independent of the
-  optimizer's is wrong. `GOTORQUE_OPTIMIZER_BASE_URL` and
-  `GOTORQUE_JEV_BASE_URL` can split them (`docs/architecture.md`, "Separate
-  endpoints").
+- By default Jev is local: `tev1-16k` on Ollama at `localhost:11434`, no key
+  (ADR 0049), and only the optimizer uses `OPENROUTER_API_KEY`. Jev 1.13
+  (`GOTORQUE_JEV_MODEL=typesafe/jev-1.13-20260917`) still shares the
+  optimizer's OpenRouter account, so with it an empty balance or a revoked key
+  takes out every role at once. Each build is ranked against its own profile
+  (`internal/jev/profiles.go`); campaign state records the build
+  (`State.JevModel`), and a campaign resumes only on the build that started it.
+  `internal/jev`'s tests pin Jev 1.13 in `TestMain`, because most of them encode
+  its recorded answers.
 - Credentials are never persisted into campaign state.
 - Jev's answers are stable across campaigns only because of the answer record
   (`internal/campaign/jevanswers.go`, ADR 0042), not because of the campaign
