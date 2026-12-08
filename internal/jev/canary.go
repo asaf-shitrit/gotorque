@@ -99,7 +99,7 @@ const (
 )
 
 func canaryTolerance(id string) float64 {
-	return max(CanaryTolerance, canarySpreads*canarySpread[id])
+	return max(CanaryTolerance, canarySpreads*activeProfile().canarySpread[id])
 }
 
 const canaryDigest = "182d11791110d3da035f4f5913a9fbeffcae5f0cd2dcc932fb3ace35ae558711"
@@ -118,7 +118,7 @@ func canaryDrift(answers map[string]Answer) []string {
 	var drift []string
 	for _, cause := range canaryCauses {
 		id := string(cause)
-		want, ok := canaryRecorded[id]
+		want, ok := activeProfile().canaryRecorded[id]
 		if !ok {
 			continue
 		}

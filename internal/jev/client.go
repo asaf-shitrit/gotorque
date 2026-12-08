@@ -271,20 +271,22 @@ func checkBuildAndProvider(resp Response) error {
 		return fmt.Errorf("answered by build %q, not the pinned build %q; refusing an answer no baseline or canary was measured against", resp.Model, want)
 	}
 	if want != Model {
-		// An overridden build was never measured via TypeSafe; the provider
-		// pin only guards the measured setup.
+		// Only the pinned build was measured through a named provider; an
+		// override's profile (if any) was measured wherever it is served.
 		return nil
 	}
-	if resp.Provider != "" && resp.Provider != pinnedProvider {
-		return fmt.Errorf("answered through provider %q, not %q; refusing an answer the baseline was never measured against", resp.Provider, pinnedProvider)
+	if provider := activeProfile().provider; resp.Provider != "" && resp.Provider != provider {
+		return fmt.Errorf("answered through provider %q, not %q; refusing an answer the baseline was never measured against", resp.Provider, provider)
 	}
 	return nil
 }
 
 // sameBuild accepts a gateway that reports the build with a vendor prefix
-// ("typesafe/jev-1.14") for a requested bare id ("jev-1.14"), or the reverse.
+// ("typesafe/jev-1.14") for a requested bare id ("jev-1.14"), or the reverse,
+// and Ollama's default ":latest" tag on either side.
 func sameBuild(got, want string) bool {
-	return strings.HasSuffix(got, "/"+want) || strings.HasSuffix(want, "/"+got)
+	got, want = profileKey(got), profileKey(want)
+	return got == want || strings.HasSuffix(got, "/"+want) || strings.HasSuffix(want, "/"+got)
 }
 
 func retryable(status int) bool {

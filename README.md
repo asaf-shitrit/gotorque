@@ -196,8 +196,17 @@ Each role can leave OpenRouter on its own. The optimizer reads
 local OpenAI-compatible server that serves `/v1/responses` (llama-server, Ollama,
 vLLM) can drive it. Jev reads `GOTORQUE_JEV_BASE_URL` and
 `GOTORQUE_JEV_API_KEY`, for another System One endpoint such as OpenCode Go.
-`GOTORQUE_JEV_MODEL` replaces the pinned Jev build; that is an experiment, not a
-measured setup (see `docs/architecture.md`, "Separate endpoints").
+`GOTORQUE_JEV_MODEL` replaces the pinned Jev build. A build with a measured
+profile is scored against its own baselines. Today that is `tev1-16k`, a fully
+local Jev stand-in on Ollama (see `internal/jev/tev1_16k.go` for its Modelfile).
+Any other build borrows the pinned build's numbers and is an experiment (see
+`docs/architecture.md`, "Separate endpoints").
+
+```sh
+printf 'FROM tev1\nPARAMETER num_ctx 16384\n' > Modelfile && ollama create tev1-16k -f Modelfile
+GOTORQUE_JEV_BASE_URL=http://localhost:11434/v1 GOTORQUE_JEV_API_KEY=local \
+GOTORQUE_JEV_MODEL=tev1-16k gotorque optimize ... --adk --jev-answers off
+```
 
 ```sh
 GOTORQUE_OPTIMIZER_BASE_URL=http://127.0.0.1:8080/v1 \

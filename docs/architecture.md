@@ -1464,6 +1464,20 @@ canary is expected to drift (`GOTORQUE_JEV_ALLOW_DRIFT`), and its answers are
 not comparable with campaigns on the pinned build; run it with
 `--jev-answers off`.
 
+Each build is scored against its own measured profile (`internal/jev/profiles.go`):
+the cause, fix-kind and review baselines and the canary. The pinned build's
+numbers stay the default. A build with a profile passes the canary with no drift
+override and is ranked against its own typical answers. A build without one
+falls back to the pinned build's numbers, and the CLI says its rankings are
+approximate. One local profile is measured: `tev1-16k`, Ollama's tev1 4B with
+`num_ctx 16384` (`internal/jev/tev1_16k.go` has the Modelfile, corpus and
+caveats). Against Jev 1.14, each on its own baseline, it agreed on the top cause
+for 47% of 101 functions, with a mean Spearman of 0.72 and 91 cause flags to
+Jev's 82. clef-flash agreed on the top cause more often (56%) but raised only 35
+flags. A new profile is measured with the three `TestLive*` tests pointed at the
+build and pasted as a `profile` entry; the digests are shared because they cover
+question text, not answers.
+
 First run (2026-12-05, gojq, darwin, provisional): Qwen4-35B-A3B Q4_K_M on
 llama-server (M4 Pro, 42-43 tok/s) as the optimizer and Jev 1.14 on OpenCode Go.
 Six attempts, one accepted (3.6% wall time). All six optimizer answers decoded,

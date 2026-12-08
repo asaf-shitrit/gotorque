@@ -218,8 +218,17 @@ func attachJev(ctx context.Context, out io.Writer, roles *agents.Set, f optimize
 		}
 		roles.Jev = evaluator
 	}
-	_, err := fmt.Fprintf(out, "analyst, reviewer and explorer: Jev (%s)\n", jev.ActiveModel())
+	_, err := fmt.Fprintf(out, "analyst, reviewer and explorer: Jev (%s)%s\n", jev.ActiveModel(), baselineNote())
 	return err
+}
+
+// baselineNote says when the active Jev build has no measured profile and is
+// scored against the pinned build's numbers.
+func baselineNote() string {
+	if jev.ActiveModel() == jev.Model || jev.HasOwnBaselines() {
+		return ""
+	}
+	return ", scored against " + jev.Model + "'s baselines: rankings are approximate"
 }
 
 func jevPreflight(ctx context.Context, out io.Writer) (jev.Evaluator, error) {
