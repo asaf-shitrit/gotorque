@@ -275,7 +275,7 @@ func (c Client) post(ctx context.Context, body []byte) (Response, bool, error) {
 		return Response{}, true, fmt.Errorf("read Jev response: %w", err)
 	}
 	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
-		return Response{}, retryable(httpResp.StatusCode), fmt.Errorf("Jev endpoint returned HTTP %d: %s", httpResp.StatusCode, gatewayMessage(data))
+		return Response{}, retryable(httpResp.StatusCode), fmt.Errorf("endpoint returned HTTP %d for Jev: %s", httpResp.StatusCode, gatewayMessage(data))
 	}
 	var resp Response
 	if err := json.Unmarshal(data, &resp); err != nil {
