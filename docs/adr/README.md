@@ -55,7 +55,7 @@ something already declined. `docs/architecture.md` describes the current state;
 | [0046](0046-a-campaign-records-the-build-that-judged-it.md) | A campaign records the gotorque build that judged it, in the report and the scorecard | accepted |
 | [0047](0047-ineligible-seeds-can-only-veto.md) | Seeds whose tier cannot accept are measured, and can only veto | accepted |
 | [0048](0048-interleaved-pairs-are-judged-by-a-paired-test.md) | Interleaved pairs are judged by a signed-rank test on their differences | accepted |
-| [0049](0049-jev-runs-locally-on-tev1-16k.md) | Jev runs locally on tev1-16k by default; Jev 1.13 on OpenRouter is an opt-in | proposed |
+| [0049](0049-jev-runs-locally-on-tev1-16k.md) | Jev runs locally on tev1-16k by default; Jev 1.13 on OpenRouter is an opt-in | accepted |
 
 Statuses: `accepted` (in force), `deferred` (deliberately not done — revisit with new evidence),
 `superseded by <n>` (the mechanism it decided no longer exists; its evidence and reasoning stay

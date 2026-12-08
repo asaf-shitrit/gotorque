@@ -142,6 +142,8 @@ func (d *driftingEvaluator) Evaluate(ctx context.Context, req jev.Request) (jev.
 // second campaign stops flagging the cause and never tries the target; with
 // it, both campaigns see the answer the first one recorded.
 func TestAnalystFlagsStayStableAcrossCampaignsOnTheSameSource(t *testing.T) {
+	// The scripted answers are placed against Jev 1.13's baselines.
+	t.Setenv(jev.EnvJevModel, jev.Jev113)
 	repo := writeCauseFixture(t)
 	record := openTestAnswerRecord(t)
 	// 0.51 clears the floor and the redundant z threshold; 0.49 is under the
@@ -173,6 +175,8 @@ func TestAnalystFlagsStayStableAcrossCampaignsOnTheSameSource(t *testing.T) {
 // does, still disagree. It keeps the regression above honest -- it fails if a
 // later change makes the flags stable for some other reason.
 func TestAFlagOutsideTheRecordStillDrifts(t *testing.T) {
+	// The scripted answers are placed against Jev 1.13's baselines.
+	t.Setenv(jev.EnvJevModel, jev.Jev113)
 	repo := writeCauseFixture(t)
 	evaluator := &driftingEvaluator{values: []float64{0.51, 0.49}}
 	req := causeRequest(repo, "fixture.go:19")

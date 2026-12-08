@@ -1481,10 +1481,11 @@ override and is ranked against its own typical answers. A build without one
 falls back to the default build's numbers, and the CLI says its rankings are
 approximate. The default profile is `tev1-16k`, Ollama's tev1 4B with
 `num_ctx 16384` (`internal/jev/tev1_16k.go` has the Modelfile, corpus and
-caveats). Against Jev 1.14, each on its own baseline, it agreed on the top cause
-for 47% of 101 functions, with a mean Spearman of 0.72 and 91 cause flags to
-Jev's 82. clef-flash agreed on the top cause more often (56%) but raised only 35
-flags. A new profile is measured with the three `TestLive*` tests pointed at the
+caveats). Its baselines are measured on `scripts/jevbench`, 85 single-function
+performance fixes rebuilt by reference, the same shape of corpus as ADR 0012's.
+There it ranks the labelled cause first on 34% of fixes (Jev 1.14: 31%), scores
+it higher before the fix than after on 65% (75%), and 13% of the real patches
+raise a hazard (18%); ADR 0049 has the full table. A new profile is measured with the three `TestLive*` tests pointed at the
 build and pasted as a `profile` entry; the digests are shared because they cover
 question text, not answers.
 

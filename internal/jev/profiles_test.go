@@ -93,7 +93,7 @@ func TestSameBuildIgnoresTheLatestTag(t *testing.T) {
 }
 
 // TestTev116kFlagRuleExceptions pins where tev1-16k's review baseline breaks
-// the flag rule's premise that a yes is always unusual: for these two hazards
+// the flag rule's premise that a yes is always unusual: for these three hazards
 // a yes needs p well above HazardFloor to raise a concern. If the numbers move,
 // re-check the rule against the benchmark's real patches (scripts/jevbench).
 func TestTev116kFlagRuleExceptions(t *testing.T) {
@@ -103,7 +103,7 @@ func TestTev116kFlagRuleExceptions(t *testing.T) {
 			loose = append(loose, h)
 		}
 	}
-	require.ElementsMatch(t, []Hazard{HazardSkippedEffect, HazardOffTarget}, loose)
+	require.ElementsMatch(t, []Hazard{HazardSkippedEffect, HazardOffTarget, HazardBufferAliasing}, loose)
 }
 
 // TestCanaryToleranceFloorsADeterministicBuild: tev1-16k answers the same

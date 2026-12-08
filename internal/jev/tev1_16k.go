@@ -13,57 +13,59 @@ package jev
 // GOTORQUE_JEV_BASE_URL=http://localhost:11434/v1.
 const Tev116k = "tev1-16k"
 
-// tev116kProfile was measured 2026-12-08 on an Apple M4 Pro with
-// TestLiveBaseline, TestLiveReviewBaseline and TestLiveCanary (20 repeats, run
-// twice; the runs differ by at most 0.0007). The cause and fix-kind baselines
-// rest on 101 hot functions from gotorque discovery on development targets
-// only (gojq and go-yaml 43, starlark 16, yq 14, gron 13, chroma and regexp2
-// 8, tengo 4, scc 3), not on the 186-function benchmark the pinned build was
-// measured on, which was not available. The review baseline rests on 9 gojq
-// campaign patches, so treat it as rough.
+// tev116kProfile was measured 2026-12-08 on an Apple M4 Pro. The cause and
+// fix-kind baselines come from TestLiveBaseline over the 170 functions of
+// scripts/jevbench (85 single-function performance fixes, before and after),
+// and the review baseline from TestLiveReviewBaseline over its 85 patches, the
+// same shape of corpus the pinned build was measured on (ADR 0012). The canary
+// is TestLiveCanary at 20 repeats, run twice; the runs differ by at most
+// 0.0007.
 //
 // Two properties the pinned build's tests assert do not hold here, and are
 // left asserted only for the pinned build: tev1 is deterministic, so every
-// canary tolerance stays at the CanaryTolerance floor; and for skipped_effect
-// (mean 0.31, sd 0.24) and off_target (mean 0.16, sd 0.21) a yes is not
-// automatically unusual, so tev1 raises those two hazards only for p >= 0.79
-// and p >= 0.59.
+// canary tolerance stays at the CanaryTolerance floor; and for skipped_effect,
+// off_target and buffer_aliasing a yes is not automatically unusual, so tev1
+// raises those three hazards only for p >= 0.87, 0.63 and 0.52.
 //
-// Against Jev 1.14 on the same corpus, each z-scored against its own
-// baseline: top cause agreed on 47%, mean Spearman 0.72, 91 cause flags
-// against Jev's 82 (45% of Jev's caught), hazard flags agreed on 99%. A gojq
-// campaign with these numbers passed the canary with no drift override and
-// accepted 1 of 6 attempts (bufio in printValues, -3.7%).
+// On jevbench (scripts/jevbench/score.py), against Jev 1.14 on the same
+// corpus: the labelled cause scores higher before the fix than after on 65% of
+// fixes (Jev 1.14: 75%), drops by at least 0.1 on 33% (40%), and ranks first
+// on 34% (31%); 13% of the real patches raise a hazard (18%). Jev 1.13 scored
+// 88%, 59%, 51% and 14% on ADR 0012's corpus, which was not kept, so those are
+// not a like-for-like comparison. A fully local gojq campaign on an earlier
+// profile (101 hot functions from development targets, 9 gojq patches) passed
+// the canary with no drift override and accepted 1 of 6 attempts (bufio in
+// printValues, -3.7%).
 var tev116kProfile = profile{
 	causes: map[Cause]stats{
-		CauseAlloc:        {mean: 0.5103, std: 0.3400},
-		CauseUnbufferedIO: {mean: 0.0836, std: 0.1645},
-		CauseStringBuild:  {mean: 0.1633, std: 0.1764},
-		CauseFastPath:     {mean: 0.2841, std: 0.1726},
-		CauseSuperlinear:  {mean: 0.1916, std: 0.1667},
-		CausePrealloc:     {mean: 0.1537, std: 0.1588},
-		CauseRedundant:    {mean: 0.3469, std: 0.1613},
+		CauseAlloc:        {mean: 0.6356, std: 0.3044},
+		CauseUnbufferedIO: {mean: 0.0760, std: 0.1560},
+		CauseStringBuild:  {mean: 0.2276, std: 0.2384},
+		CauseFastPath:     {mean: 0.2867, std: 0.1671},
+		CauseSuperlinear:  {mean: 0.1932, std: 0.1744},
+		CausePrealloc:     {mean: 0.2270, std: 0.2087},
+		CauseRedundant:    {mean: 0.4304, std: 0.1705},
 	},
 	kinds: map[FixKind]stats{
-		KindBuilder:      {mean: 0.0707, std: 0.1580},
-		KindDropFmt:      {mean: 0.1186, std: 0.2179},
-		KindASCII:        {mean: 0.2180, std: 0.2783},
-		KindCommonCase:   {mean: 0.6682, std: 0.1071},
-		KindComputeOnce:  {mean: 0.2988, std: 0.1178},
-		KindRemoveUnused: {mean: 0.3872, std: 0.1261},
-		KindConversion:   {mean: 0.3772, std: 0.2222},
-		KindStackScratch: {mean: 0.2694, std: 0.3022},
-		KindSizeHint:     {mean: 0.3058, std: 0.2686},
+		KindBuilder:      {mean: 0.2254, std: 0.2683},
+		KindDropFmt:      {mean: 0.0926, std: 0.2005},
+		KindASCII:        {mean: 0.2969, std: 0.3187},
+		KindCommonCase:   {mean: 0.7102, std: 0.1229},
+		KindComputeOnce:  {mean: 0.3658, std: 0.1460},
+		KindRemoveUnused: {mean: 0.4433, std: 0.1018},
+		KindConversion:   {mean: 0.4566, std: 0.1950},
+		KindStackScratch: {mean: 0.4956, std: 0.3380},
+		KindSizeHint:     {mean: 0.4580, std: 0.2825},
 	},
 	review: map[Hazard]stats{
-		HazardOutputOrder:    {mean: 0.0097, std: 0.0078},
-		HazardErrorBehavior:  {mean: 0.0477, std: 0.0479},
-		HazardDroppedError:   {mean: 0.1152, std: 0.1907},
-		HazardSkippedEffect:  {mean: 0.3069, std: 0.2420},
-		HazardBufferAliasing: {mean: 0.1880, std: 0.1084},
-		HazardConcurrency:    {mean: 0.0101, std: 0.0054},
-		HazardNumericOutput:  {mean: 0.0028, std: 0.0010},
-		HazardOffTarget:      {mean: 0.1599, std: 0.2144},
+		HazardOutputOrder:    {mean: 0.0392, std: 0.0794},
+		HazardErrorBehavior:  {mean: 0.0601, std: 0.1268},
+		HazardDroppedError:   {mean: 0.0449, std: 0.0952},
+		HazardSkippedEffect:  {mean: 0.3727, std: 0.2448},
+		HazardBufferAliasing: {mean: 0.2483, std: 0.1321},
+		HazardConcurrency:    {mean: 0.0420, std: 0.1235},
+		HazardNumericOutput:  {mean: 0.0241, std: 0.0442},
+		HazardOffTarget:      {mean: 0.2956, std: 0.1640},
 	},
 	canaryRecorded: map[string]float64{
 		"alloc":         0.9360,

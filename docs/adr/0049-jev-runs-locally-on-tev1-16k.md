@@ -1,6 +1,6 @@
 # 0049. Jev runs locally on tev1-16k by default
 
-- Status: proposed (accuracy on the rebuilt cause benchmark pending)
+- Status: accepted
 - Date: 2026-12-08
 
 ## Context
@@ -40,20 +40,38 @@ targets and reviews. The answer record (ADR 0042) is already keyed by build.
 
 The cause benchmark that measured Jev 1.13 (ADR 0012) was not kept in the repository. It is
 rebuilt as `scripts/jevbench`: 85 single-function performance fixes, 80 from golang/go, fetched by
-reference, so any build can be scored on the same before and after pairs. tev1-16k's profile is
-re-measured on that corpus before this ADR is accepted, and its accuracy is reported beside Jev
-1.13's.
+reference, so any build can be scored on the same before and after pairs. tev1-16k's cause,
+fix-kind and review baselines are measured on it (170 functions, 85 patches). Scored by
+`scripts/jevbench/score.py` on 2026-12-08:
+
+| | tev1-16k | Jev 1.14 | clef-flash | Jev 1.13 (ADR 0012's corpus) |
+|---|---|---|---|---|
+| Labelled cause higher before the fix than after | 0.65 | 0.75 | 0.68 | 0.88 |
+| ... by at least 0.1 | 0.33 | 0.40 | 0.28 | 0.59 |
+| Labelled cause ranked first (own z) | 0.34 | 0.31 | 0.35 | 0.51 |
+| Real patches raising a hazard | 0.13 | 0.18 | 0.24 | 0.14 |
+| Seconds per request (M4 Pro / hosted) | 4.6 | 0.25 | 8 | |
+
+tev1-16k names the cause as often as Jev 1.14 and raises the fewest false hazards on merged
+patches; it is weaker at telling the slow version of a function from the fixed one. Jev 1.13's
+column comes from a corpus that was not kept, and Jev 1.14 also falls well short of it here, so
+the gap to 1.13 is partly the corpus; scoring Jev 1.13 on jevbench (it needs an OpenRouter key)
+would settle how much.
 
 ## Consequences
 
 - `--adk` no longer needs an OpenRouter key for Jev, and a campaign with a local optimizer needs no
   network at all. It does need Ollama running with the `tev1-16k` build created (README,
   "Separate endpoints"); a refused connection says so.
-- tev1 is deterministic, so its canary tolerance sits at the floor, and two hazards
-  (`skipped_effect`, `off_target`) are flagged only above a raw probability, since a yes from tev1
-  is not unusual for them. `TestTev116kFlagRuleExceptions` pins both.
+- tev1 is deterministic, so its canary tolerance sits at the floor, and three hazards
+  (`skipped_effect`, `off_target`, `buffer_aliasing`) are flagged only above a raw probability
+  (0.87, 0.63, 0.52), since a yes from tev1 is not unusual for them. Even so, 13% of real patches
+  raise one, against Jev 1.13's 14%. `TestTev116kFlagRuleExceptions` pins the three.
+- About 4.6 s a request against Jev's quarter second: the analyst's batch for a cycle takes
+  seconds rather than milliseconds, small beside a candidate's build and measurement.
 - `internal/jev`'s tests pin Jev 1.13 in `TestMain`: most of them replay its recorded answers.
-  Tests that cover the default select it explicitly.
+  Tests that cover the default select it explicitly, and the campaign tests whose scripted
+  answers sit against Jev 1.13's baselines pin it too.
 - Old campaigns resume only with `GOTORQUE_JEV_MODEL=typesafe/jev-1.13-20260917`.
 - A 4B model is a weaker classifier than Jev on some causes. The decision stays deterministic:
   a wrong top cause costs an attempt, never an acceptance, which still comes from the measurement.

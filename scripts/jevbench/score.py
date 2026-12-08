@@ -19,6 +19,11 @@ CAUSES = ["alloc", "unbuffered_io", "string_build", "fast_path", "superlinear", 
 Z, FLOOR = 2.0, 0.5  # HazardThreshold and HazardFloor in internal/jev/review.go
 
 
+def yes(a):
+    """The yes probability: TestLiveReviewBaseline writes it as "probability"."""
+    return a.get("noul", a.get("probability", 0))
+
+
 def load(path):
     return [json.loads(line) for line in open(path)]
 
@@ -52,11 +57,11 @@ def main():
     if len(sys.argv) > 3:
         review = load(sys.argv[3])
         hz = sorted({k for r in review for k in r["answers"]})
-        rs = {h: (statistics.mean(r["answers"][h].get("noul", 0) for r in review), statistics.pstdev(r["answers"][h].get("noul", 0) for r in review)) for h in hz}
+        rs = {h: (statistics.mean(yes(r["answers"][h]) for r in review), statistics.pstdev(yes(r["answers"][h]) for r in review)) for h in hz}
         raised = 0
         for r in review:
             for h in hz:
-                p = r["answers"][h].get("noul", 0)
+                p = yes(r["answers"][h])
                 if rs[h][1] > 0 and (p - rs[h][0]) / rs[h][1] >= Z and p >= FLOOR:
                     raised += 1
                     break
