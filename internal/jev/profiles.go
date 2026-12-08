@@ -23,7 +23,7 @@ type profile struct {
 // TestLiveCanary against the same questions (the digests are shared, since
 // they cover question text and state, not answers).
 var profiles = map[string]profile{
-	Model:   {causes: baseline, kinds: kindBaseline, review: reviewBaseline, canaryRecorded: canaryRecorded, canarySpread: canarySpread, provider: pinnedProvider},
+	Jev113:  {causes: baseline, kinds: kindBaseline, review: reviewBaseline, canaryRecorded: canaryRecorded, canarySpread: canarySpread, provider: pinnedProvider},
 	Tev116k: tev116kProfile,
 }
 

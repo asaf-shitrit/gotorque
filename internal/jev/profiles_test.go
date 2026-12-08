@@ -32,20 +32,24 @@ func TestProfilesAreComplete(t *testing.T) {
 
 func TestActiveProfileFollowsTheModel(t *testing.T) {
 	t.Setenv(EnvJevModel, "")
-	require.True(t, HasOwnBaselines())
-	require.Equal(t, baseline[CauseFastPath], activeProfile().causes[CauseFastPath])
-
-	t.Setenv(EnvJevModel, Tev116k+":latest")
+	require.Equal(t, Tev116k, ActiveModel(), "tev1-16k is the default build")
 	require.True(t, HasOwnBaselines())
 	require.Equal(t, tev116kProfile.causes[CauseFastPath], activeProfile().causes[CauseFastPath])
 
+	t.Setenv(EnvJevModel, Tev116k+":latest")
+	require.Equal(t, tev116kProfile.causes[CauseFastPath], activeProfile().causes[CauseFastPath])
+
+	t.Setenv(EnvJevModel, Jev113)
+	require.True(t, HasOwnBaselines())
+	require.Equal(t, baseline[CauseFastPath], activeProfile().causes[CauseFastPath])
+
 	t.Setenv(EnvJevModel, "jev-1.14")
 	require.False(t, HasOwnBaselines(), "an unmeasured build has no profile")
-	require.Equal(t, baseline[CauseFastPath], activeProfile().causes[CauseFastPath], "it falls back to the pinned build's numbers")
+	require.Equal(t, tev116kProfile.causes[CauseFastPath], activeProfile().causes[CauseFastPath], "it falls back to the default build's numbers")
 }
 
 // TestRankUsesTheActiveProfile checks that the same answer ranks differently
-// under different builds' baselines: at fast_path 0.30 the pinned build is
+// under different builds' baselines: at fast_path 0.30 Jev113 is
 // unusually sure (z ≈ 1.0) while tev1-16k answers that on most functions.
 func TestRankUsesTheActiveProfile(t *testing.T) {
 	answers := map[string]Answer{}
@@ -54,7 +58,7 @@ func TestRankUsesTheActiveProfile(t *testing.T) {
 	}
 	answers[string(CauseFastPath)] = Answer{Type: "noul", Probability: 0.30}
 
-	t.Setenv(EnvJevModel, "")
+	t.Setenv(EnvJevModel, Jev113)
 	pinned, err := Rank(answers)
 	require.NoError(t, err)
 	t.Setenv(EnvJevModel, Tev116k)
@@ -78,12 +82,35 @@ func TestCanaryUsesTheActiveProfile(t *testing.T) {
 	}
 	require.Empty(t, canaryDrift(answers), "tev1-16k's own canary answers do not drift")
 
-	t.Setenv(EnvJevModel, "")
-	require.NotEmpty(t, canaryDrift(answers), "the same answers drift against the pinned build's canary")
+	t.Setenv(EnvJevModel, Jev113)
+	require.NotEmpty(t, canaryDrift(answers), "the same answers drift against Jev113's canary")
 }
 
 func TestSameBuildIgnoresTheLatestTag(t *testing.T) {
 	require.True(t, sameBuild("tev1-16k:latest", "tev1-16k"))
 	require.True(t, sameBuild("tev1-16k", "tev1-16k:latest"))
 	require.False(t, sameBuild("tev1:latest", "tev1-16k"))
+}
+
+// TestTev116kFlagRuleExceptions pins where tev1-16k's review baseline breaks
+// the flag rule's premise that a yes is always unusual: for these two hazards
+// a yes needs p well above HazardFloor to raise a concern. If the numbers move,
+// re-check the rule against the benchmark's real patches (scripts/jevbench).
+func TestTev116kFlagRuleExceptions(t *testing.T) {
+	var loose []Hazard
+	for _, h := range Hazards {
+		if b := tev116kProfile.review[h]; b.mean+HazardThreshold*b.std >= HazardFloor {
+			loose = append(loose, h)
+		}
+	}
+	require.ElementsMatch(t, []Hazard{HazardSkippedEffect, HazardOffTarget}, loose)
+}
+
+// TestCanaryToleranceFloorsADeterministicBuild: tev1-16k answers the same
+// every time, so every canary question keeps the CanaryTolerance floor.
+func TestCanaryToleranceFloorsADeterministicBuild(t *testing.T) {
+	t.Setenv(EnvJevModel, Tev116k)
+	for _, c := range canaryCauses {
+		require.InDelta(t, CanaryTolerance, canaryTolerance(string(c)), 1e-9, c)
+	}
 }

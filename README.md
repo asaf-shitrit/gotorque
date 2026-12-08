@@ -14,7 +14,8 @@ harness keeps the guessing and mechanizes the proof.
 
 - The optimizer is the only model role, run over any OpenAI-compatible
   endpoint. Code, not a model, picks what to optimize: discovery profiles the
-  target's own workloads, and TypeSafe Jev classifies the hot functions'
+  target's own workloads, and Jev (a local System One decision model,
+  tev1-16k on Ollama, by default) classifies the hot functions'
   causes, checks each patch for behaviour hazards and picks the option variants
   discovery samples, so the optimizer is handed one function, a cause and a
   remedy.
@@ -99,8 +100,10 @@ gotorque verify <campaign-dir>      # re-measure its accepted patches
 give up for its improvement; `--history <dir>` skips targets an earlier
 campaign on the same revision already measured.
 
-`--adk` needs `OPENROUTER_API_KEY` for both the optimizer model and Jev, unless
-each role is given its own endpoint (see "Separate endpoints" below). Without
+`--adk` needs `OPENROUTER_API_KEY` for the optimizer model, unless it is given
+its own endpoint, and a local Ollama serving `tev1-16k` for Jev (see "Separate
+endpoints" below). TypeSafe's Jev 1.13 on OpenRouter is still available with
+`GOTORQUE_JEV_MODEL=typesafe/jev-1.13-20260917`. Without
 an endpoint, `--adk-stub` runs the full pipeline with a stub optimizer and a
 no-network Jev stub, which makes it usable in CI. Resume an interrupted campaign
 with `optimize --resume <dir> --adk`.
@@ -196,17 +199,19 @@ Each role can leave OpenRouter on its own. The optimizer reads
 local OpenAI-compatible server that serves `/v1/responses` (llama-server, Ollama,
 vLLM) can drive it. Jev reads `GOTORQUE_JEV_BASE_URL` and
 `GOTORQUE_JEV_API_KEY`, for another System One endpoint such as OpenCode Go.
-`GOTORQUE_JEV_MODEL` replaces the pinned Jev build. A build with a measured
-profile is scored against its own baselines. Today that is `tev1-16k`, a fully
-local Jev stand-in on Ollama (see `internal/jev/tev1_16k.go` for its Modelfile).
-Any other build borrows the pinned build's numbers and is an experiment (see
-`docs/architecture.md`, "Separate endpoints").
+With neither set, Jev is `tev1-16k` on the local Ollama at
+`http://localhost:11434/v1`, with no key (ADR 0049). Create the build once:
 
 ```sh
+ollama pull tev1
 printf 'FROM tev1\nPARAMETER num_ctx 16384\n' > Modelfile && ollama create tev1-16k -f Modelfile
-GOTORQUE_JEV_BASE_URL=http://localhost:11434/v1 GOTORQUE_JEV_API_KEY=local \
-GOTORQUE_JEV_MODEL=tev1-16k gotorque optimize ... --adk --jev-answers off
 ```
+
+`GOTORQUE_JEV_MODEL` picks another build. `typesafe/jev-1.13-20260917`, the
+build gotorque used before, goes to OpenRouter with `OPENROUTER_API_KEY`. A
+build with a measured profile (`internal/jev/profiles.go`: those two today) is
+scored against its own baselines. Any other build borrows `tev1-16k`'s numbers
+and is an experiment (see `docs/architecture.md`, "Separate endpoints").
 
 ```sh
 GOTORQUE_OPTIMIZER_BASE_URL=http://127.0.0.1:8080/v1 \

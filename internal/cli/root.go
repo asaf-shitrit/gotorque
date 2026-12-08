@@ -67,7 +67,7 @@ func newOptimizeCommand(out io.Writer) *cobra.Command {
 	cmd.Flags().StringVar(&f.manifestPath, "manifest", "", "target manifest path")
 	cmd.Flags().StringVar(&f.campaignDir, "campaign-dir", "", "campaign storage directory")
 	cmd.Flags().StringVar(&f.resume, "resume", "", "resume an existing campaign directory")
-	cmd.Flags().BoolVar(&f.runADK, "adk", false, "run the full ADK graph: the optimizer model through the OpenAI-compatible endpoint, and TypeSafe Jev for the analyst, reviewer and explorer (needs "+jev.EnvAPIKey+")")
+	cmd.Flags().BoolVar(&f.runADK, "adk", false, "run the full ADK graph: the optimizer model through the OpenAI-compatible endpoint, and Jev for the analyst, reviewer and explorer (tev1-16k on local Ollama by default; see docs/adr/0049)")
 	cmd.Flags().BoolVar(&f.runADKStub, "adk-stub", false, "run the full ADK graph with a deterministic stub optimizer and stub Jev, without network")
 	cmd.Flags().StringVar(&f.tradeoffName, "tradeoff", "", "what the campaign may give up for its improvement: balanced (the manifest as written), speed (improve wall time; memory may regress 10%, CPU 5%) or lean (improve peak memory; wall and CPU time may regress 3%)")
 	cmd.Flags().BoolVar(&f.freeChoice, "free-choice", false, "keep going after every target the analysis flagged has been tried and let the optimizer choose its own site, instead of finishing")
@@ -199,6 +199,11 @@ func resumeRoles(ctx context.Context, out io.Writer, engine *campaign.Engine, f 
 func requireJevCampaign(state campaign.State, f optimizeFlags) error {
 	if state.ADKMode != "" && state.Analyst != campaign.AnalystJev {
 		return fmt.Errorf("campaign %s ran model roles this build no longer has; start a new campaign", f.resume)
+	}
+	if state.Analyst == campaign.AnalystJev && f.runADK && state.JevBuild() != jev.ActiveModel() {
+		// Each build is ranked against its own baselines, so answers from two
+		// builds cannot share one campaign's targets and reviews.
+		return fmt.Errorf("campaign %s ran Jev build %s, not %s; set %s=%s to resume it", f.resume, state.JevBuild(), jev.ActiveModel(), jev.EnvJevModel, state.JevBuild())
 	}
 	return nil
 }

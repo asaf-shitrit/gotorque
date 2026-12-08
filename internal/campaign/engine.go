@@ -183,6 +183,9 @@ type State struct {
 	Analyst  string `json:"analyst,omitempty"`
 	Reviewer string `json:"reviewer,omitempty"`
 	Explorer string `json:"explorer,omitempty"`
+	// JevModel is the build that answered the Jev roles. Campaigns from
+	// before it was recorded all ran Jev113 (see JevBuild).
+	JevModel string `json:"jev_model,omitempty"`
 	// Tradeoff is the trade-off the campaign was started with. Manifest
 	// already holds the performance block it produced, which is what every
 	// verdict and a resume read; this records where that block came from.
@@ -571,6 +574,15 @@ func attachADK(e *Engine, opts Options) {
 	e.attachJev(opts.ADKAgents)
 }
 
+// JevBuild is the build that answered the campaign's Jev roles. A campaign
+// saved before JevModel was recorded ran on Jev113, then the only build.
+func (s State) JevBuild() string {
+	if s.JevModel != "" {
+		return s.JevModel
+	}
+	return jev.Jev113
+}
+
 // attachJev records that Jev serves the analyst, reviewer and explorer, and
 // derives each role's evaluator from the set's one.
 func (e *Engine) attachJev(roleSet *agents.Set) {
@@ -578,6 +590,9 @@ func (e *Engine) attachJev(roleSet *agents.Set) {
 		return
 	}
 	e.state.Analyst, e.state.Reviewer, e.state.Explorer = AnalystJev, ReviewerJev, ExplorerJev
+	if e.state.JevModel == "" {
+		e.state.JevModel = jev.ActiveModel()
+	}
 	// The analyst re-runs every cycle against the same base revision and,
 	// until a candidate is accepted, the same hot functions: caching its
 	// answers is what turns a 16-request cycle into zero requests on every

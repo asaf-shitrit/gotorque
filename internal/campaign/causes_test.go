@@ -307,7 +307,7 @@ func TestRunADKWithJevAnalyst(t *testing.T) {
 		}
 	}
 	require.True(t, classified, "no cause_analysis event")
-	require.Contains(t, RenderMarkdown(engine.State()), "Analyst: Jev cause classification (`typesafe/jev-1.13-20260917`)")
+	require.Contains(t, RenderMarkdown(engine.State()), "Analyst: Jev cause classification (`tev1-16k`)")
 }
 
 func flaggedSite(name string, flags ...jev.Score) siteVerdict {

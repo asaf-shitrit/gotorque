@@ -36,7 +36,7 @@ something already declined. `docs/architecture.md` describes the current state;
 | [0027](0027-throwaway-result-multi-function-targets.md) | A throwaway-result signal picks a multi-function target, and the optimizer returns several function sources | accepted |
 | [0028](0028-jev-answer-cache-and-batched-fix-kinds.md) | Jev answers are cached per campaign, and fix-kind questions are batched into the cause request | accepted |
 | [0029](0029-jev-provider-pin-and-drift-guards.md) | Jev requests are pinned to TypeSafe's own provider, and Preflight guards against drift | superseded by 0030 |
-| [0030](0030-jev-openrouter-systemone.md) | Jev is reached through OpenRouter's System One API, pinned to an exact build | accepted |
+| [0030](0030-jev-openrouter-systemone.md) | Jev is reached through OpenRouter's System One API, pinned to an exact build | accepted, amended by 0049 |
 | [0031](0031-campaign-history-counts-measured-targets-as-tried.md) | Earlier campaigns' measured targets count as tried (`--history`) | accepted |
 | [0032](0032-measured-unbuffered-writes.md) | Measured unbuffered writes raise a code-derived target | accepted |
 | [0033](0033-guardrails-reject-on-significance.md) | Guardrails reject on significance, like workload regressions | accepted |
@@ -55,6 +55,7 @@ something already declined. `docs/architecture.md` describes the current state;
 | [0046](0046-a-campaign-records-the-build-that-judged-it.md) | A campaign records the gotorque build that judged it, in the report and the scorecard | accepted |
 | [0047](0047-ineligible-seeds-can-only-veto.md) | Seeds whose tier cannot accept are measured, and can only veto | accepted |
 | [0048](0048-interleaved-pairs-are-judged-by-a-paired-test.md) | Interleaved pairs are judged by a signed-rank test on their differences | accepted |
+| [0049](0049-jev-runs-locally-on-tev1-16k.md) | Jev runs locally on tev1-16k by default; Jev 1.13 on OpenRouter is an opt-in | proposed |
 
 Statuses: `accepted` (in force), `deferred` (deliberately not done — revisit with new evidence),
 `superseded by <n>` (the mechanism it decided no longer exists; its evidence and reasoning stay

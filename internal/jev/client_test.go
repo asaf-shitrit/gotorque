@@ -55,8 +55,8 @@ func TestEvaluateSendsTheRequestSystemOneExpects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Model != Model {
-		t.Errorf("model = %q, want the pinned build %q", got.Model, Model)
+	if got.Model != ActiveModel() {
+		t.Errorf("model = %q, want the active build %q", got.Model, ActiveModel())
 	}
 	if resp.Answers["ok"].Probability != 0.93 || resp.Usage.InputTokens != 120 || resp.Usage.Cost != 0.00001 {
 		t.Errorf("response = %+v", resp)
@@ -238,7 +238,7 @@ func canaryAnsweredBody(overrides map[string]float64) string {
 	for id, p := range overrides {
 		answers[id] = map[string]any{"type": "noul", "noul": p}
 	}
-	body, err := json.Marshal(map[string]any{"model": Model, "provider": pinnedProvider, "answers": answers})
+	body, err := json.Marshal(map[string]any{"model": Jev113, "provider": pinnedProvider, "answers": answers})
 	if err != nil {
 		panic(err)
 	}
@@ -336,6 +336,21 @@ func TestGatewayMessageFallsBackToTheTruncatedBody(t *testing.T) {
 	}
 	if got := gatewayMessage([]byte(" plain ")); got != "plain" {
 		t.Errorf("message = %q", got)
+	}
+}
+
+// TestClientDefaultsToLocalOllama: the default build needs no key and never
+// receives the OpenRouter one.
+func TestClientDefaultsToLocalOllama(t *testing.T) {
+	t.Setenv(EnvJevModel, "")
+	t.Setenv(EnvAPIKey, "sk-or")
+	c := NewClientFromEnvironment()
+	if c.endpoint() != OllamaBaseURL+"/systemone" || c.APIKey != localKey {
+		t.Errorf("client = %+v, endpoint %q, want local Ollama with no OpenRouter key", c, c.endpoint())
+	}
+	t.Setenv(EnvJevBaseURL, "http://gpu-box:11434/v1")
+	if c := NewClientFromEnvironment(); c.endpoint() != "http://gpu-box:11434/v1/systemone" || c.APIKey != localKey {
+		t.Errorf("client = %+v, want the named endpoint without the OpenRouter key", c)
 	}
 }
 
