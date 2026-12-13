@@ -1438,7 +1438,7 @@ builds, measurements, behavior checks, and acceptance transitions remain
 deterministic and model-independent.
 
 Before expensive repository work starts, the provider validates connectivity:
-it requires `OPENROUTER_API_KEY`, checks endpoint reachability via
+it requires `OPENROUTER_API_KEY` (unless `GOTORQUE_OPTIMIZER_BASE_URL` is set), checks endpoint reachability via
 `OPENROUTER_BASE_URL` (defaulting to `https://openrouter.ai/api/v1`), and
 verifies the configured optimizer model ID is advertised by the endpoint. It also
 rejects a model whose advertised `top_provider.max_completion_tokens`
@@ -1454,15 +1454,40 @@ OpenAI-compatible endpoint, with `GOTORQUE_OPTIMIZER_API_KEY` as its key
 is never sent to that endpoint. The same preflight applies: the model must be
 listed by the endpoint's `/models`.
 
-`GOTORQUE_JEV_BASE_URL` and `GOTORQUE_JEV_API_KEY` do the same for Jev; the
+Jev runs locally by default (ADR 0049): with no `GOTORQUE_JEV_BASE_URL`, the
+build is `tev1-16k` (`jev.Model`) and the client posts to Ollama at
+`http://localhost:11434/v1` with a placeholder key; a refused connection says to
+start `ollama serve`. `GOTORQUE_JEV_MODEL=typesafe/jev-1.13-20260917`
+(`jev.Jev113`) selects TypeSafe's build, which goes to OpenRouter with
+`OPENROUTER_API_KEY` and keeps its provider pin. The OpenRouter key is only ever
+sent to OpenRouter. Campaign state records the build that answered
+(`State.JevModel`; empty means Jev 1.13, the only build before), the report
+names it, and `--resume` refuses to continue a campaign under another build,
+since rankings from two baselines cannot share one campaign.
+
+`GOTORQUE_JEV_BASE_URL` and `GOTORQUE_JEV_API_KEY` send Jev to any other
+endpoint; the
 client appends `/systemone` as it does for OpenRouter. `GOTORQUE_JEV_MODEL`
-replaces the pinned build (`jev.ActiveModel`): requests carry it, the answer
-cache and record key on it, and the build check compares against it, accepting
-a vendor-prefixed form of the same id. Every baseline and canary was measured
-on the pinned build via TypeSafe, so an override drops the provider pin, the
-canary is expected to drift (`GOTORQUE_JEV_ALLOW_DRIFT`), and its answers are
-not comparable with campaigns on the pinned build; run it with
-`--jev-answers off`.
+picks the build (`jev.ActiveModel`): requests carry it, the answer cache and
+record key on it, and the build check compares against it, accepting a
+vendor-prefixed form of the same id and ignoring Ollama's `:latest` tag. A
+build without a measured profile borrows `tev1-16k`'s numbers, its canary is
+expected to drift (`GOTORQUE_JEV_ALLOW_DRIFT`), and its answers are not
+comparable with campaigns on a measured build; run it with `--jev-answers off`.
+
+Each build is scored against its own measured profile (`internal/jev/profiles.go`):
+the cause, fix-kind and review baselines and the canary. A build with a profile passes the canary with no drift
+override and is ranked against its own typical answers. A build without one
+falls back to the default build's numbers, and the CLI says its rankings are
+approximate. The default profile is `tev1-16k`, Ollama's tev1 4B with
+`num_ctx 16384` (`internal/jev/tev1_16k.go` has the Modelfile, corpus and
+caveats). Its baselines are measured on `scripts/jevbench`, 85 single-function
+performance fixes rebuilt by reference, the same shape of corpus as ADR 0012's.
+There it ranks the labelled cause first on 34% of fixes (Jev 1.14: 31%), scores
+it higher before the fix than after on 65% (75%), and 13% of the real patches
+raise a hazard (18%); ADR 0049 has the full table. A new profile is measured with the three `TestLive*` tests pointed at the
+build and pasted as a `profile` entry; the digests are shared because they cover
+question text, not answers.
 
 First run (2026-12-05, gojq, darwin, provisional): Qwen4-35B-A3B Q4_K_M on
 llama-server (M4 Pro, 42-43 tok/s) as the optimizer and Jev 1.14 on OpenCode Go.

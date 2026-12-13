@@ -20,8 +20,8 @@ import (
 // lines.
 func TestLiveCanary(t *testing.T) {
 	client := NewClientFromEnvironment()
-	if client.APIKey == "" {
-		t.Skip("set " + EnvAPIKey + " to measure the canary")
+	if !liveConfigured() {
+		t.Skip("set " + EnvJevBaseURL + " or " + EnvAPIKey + " to measure the canary")
 	}
 	repeats := canaryRepeats(t)
 	out := canaryOutput(t)
@@ -94,4 +94,12 @@ func canaryRepeat(t *testing.T, client Client, questions map[string]Question, i 
 		_, _ = fmt.Fprintln(out, string(line))
 	}
 	return samples
+}
+
+// liveConfigured reports whether a live endpoint was named explicitly. The
+// default build needs no key, so a key alone can no longer decide whether a
+// live test may spend requests: it runs only when GOTORQUE_JEV_BASE_URL or
+// OPENROUTER_API_KEY is set.
+func liveConfigured() bool {
+	return os.Getenv(EnvJevBaseURL) != "" || os.Getenv(EnvAPIKey) != ""
 }

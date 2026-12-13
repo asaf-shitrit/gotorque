@@ -144,7 +144,7 @@ func RankHazards(answers map[string]Answer) ([]HazardScore, error) {
 		if math.IsNaN(p) || p < 0 || p > 1 {
 			return nil, fmt.Errorf("answer to the %s question has probability %v outside [0, 1]", h, p)
 		}
-		b := reviewBaseline[h]
+		b := activeProfile().review[h]
 		scores = append(scores, HazardScore{Hazard: h, Probability: p, Z: (p - b.mean) / b.std})
 	}
 	sort.SliceStable(scores, func(i, j int) bool { return scores[i].Z > scores[j].Z })

@@ -189,7 +189,7 @@ func kindScores(c Cause, answers map[string]Answer) ([]KindScore, error) {
 		if math.IsNaN(p) || p < 0 || p > 1 {
 			return nil, fmt.Errorf("answer to the %s question has probability %v outside [0, 1]", k, p)
 		}
-		b := kindBaseline[k]
+		b := activeProfile().kinds[k]
 		scores = append(scores, KindScore{Kind: k, Probability: p, Z: (p - b.mean) / b.std})
 	}
 	return scores, nil

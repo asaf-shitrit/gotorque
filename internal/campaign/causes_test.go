@@ -307,7 +307,7 @@ func TestRunADKWithJevAnalyst(t *testing.T) {
 		}
 	}
 	require.True(t, classified, "no cause_analysis event")
-	require.Contains(t, RenderMarkdown(engine.State()), "Analyst: Jev cause classification (`typesafe/jev-1.13-20260917`)")
+	require.Contains(t, RenderMarkdown(engine.State()), "Analyst: Jev cause classification (`tev1-16k`)")
 }
 
 func flaggedSite(name string, flags ...jev.Score) siteVerdict {
@@ -384,6 +384,8 @@ func functionsOf(ts []agents.Target) []string {
 // out, the target carries that kind and its remedy; when two are close, the
 // cause's generic remedy stands.
 func TestAClearFixKindNarrowsTheRemedy(t *testing.T) {
+	// The scripted answers are placed against Jev 1.13's baselines.
+	t.Setenv(jev.EnvJevModel, jev.Jev113)
 	repo := writeCauseFixture(t)
 	evaluator := &scriptedEvaluator{
 		answers: map[string]map[jev.Cause]float64{"write": {jev.CauseAlloc: 0.95}, "get": {jev.CauseAlloc: 0.95}},

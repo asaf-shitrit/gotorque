@@ -194,7 +194,7 @@ func Rank(answers map[string]Answer) ([]Score, error) {
 		if math.IsNaN(p) || p < 0 || p > 1 {
 			return nil, fmt.Errorf("answer to the %s question has probability %v outside [0, 1]", cause, p)
 		}
-		b := baseline[cause]
+		b := activeProfile().causes[cause]
 		scores = append(scores, Score{Cause: cause, Probability: p, Z: (p - b.mean) / b.std})
 	}
 	sort.SliceStable(scores, func(i, j int) bool { return scores[i].Z > scores[j].Z })

@@ -9,7 +9,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/asaf-shitrit/gotorque/internal/agents"
 	"github.com/asaf-shitrit/gotorque/internal/domain"
+	"github.com/asaf-shitrit/gotorque/internal/jev"
 	"github.com/asaf-shitrit/gotorque/internal/version"
 )
 
@@ -195,4 +197,21 @@ func TestScorecardGroupsCampaignsFromBeforeRecordingTogether(t *testing.T) {
 func TestBuildCellWithoutTheField(t *testing.T) {
 	require.Equal(t, version.Unknown, buildCell(ScorecardRow{}))
 	require.Equal(t, "dev 9b1fea7", buildCell(ScorecardRow{Builds: []string{"dev 9b1fea7"}}))
+}
+
+// The report names the Jev build the campaign recorded, not the one the
+// reading process would use, and a campaign saved before the build was
+// recorded ran Jev 1.13.
+func TestReportNamesTheRecordedJevBuild(t *testing.T) {
+	state := State{ID: "c", SchemaVersion: ReportSchemaVersion, Analyst: AnalystJev}
+	require.Contains(t, RenderMarkdown(state), "Jev cause classification (`typesafe/jev-1.13-20260917`)")
+	state.JevModel = "tev1-16k"
+	require.Contains(t, RenderMarkdown(state), "Jev cause classification (`tev1-16k`)")
+}
+
+func TestAttachJevRecordsStubForStubEvaluator(t *testing.T) {
+	e := &Engine{}
+	e.attachJev(&agents.Set{Jev: jev.Stub{}})
+	require.Equal(t, "stub", e.state.JevModel)
+	require.Equal(t, "stub", e.state.JevBuild())
 }

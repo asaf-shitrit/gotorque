@@ -26,8 +26,8 @@ import (
 func TestLiveBaseline(t *testing.T) {
 	casesPath := os.Getenv("GOTORQUE_JEV_BASELINE_CASES")
 	client := NewClientFromEnvironment()
-	if casesPath == "" || client.APIKey == "" {
-		t.Skip("set GOTORQUE_JEV_BASELINE_CASES and " + EnvAPIKey + " to measure the baseline")
+	if casesPath == "" || !liveConfigured() {
+		t.Skip("set GOTORQUE_JEV_BASELINE_CASES and " + EnvJevBaseURL + " or " + EnvAPIKey + " to measure the baseline")
 	}
 	// A baseline run is a few hundred calls back to back; give each one far
 	// more patience than a campaign would, since a gap here costs a rerun.
@@ -171,8 +171,8 @@ func causeIdent(c Cause) string {
 func TestLiveReviewBaseline(t *testing.T) {
 	casesPath := os.Getenv("GOTORQUE_JEV_REVIEW_CASES")
 	client := NewClientFromEnvironment()
-	if casesPath == "" || client.APIKey == "" {
-		t.Skip("set GOTORQUE_JEV_REVIEW_CASES and " + EnvAPIKey + " to measure the review baseline")
+	if casesPath == "" || !liveConfigured() {
+		t.Skip("set GOTORQUE_JEV_REVIEW_CASES and " + EnvJevBaseURL + " or " + EnvAPIKey + " to measure the review baseline")
 	}
 	client.Backoff = []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 30 * time.Second, 30 * time.Second, 60 * time.Second}
 	patches := readReviewPatches(t, casesPath)
