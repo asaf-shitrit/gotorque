@@ -200,7 +200,7 @@ func requireJevCampaign(state campaign.State, f optimizeFlags) error {
 	if state.ADKMode != "" && state.Analyst != campaign.AnalystJev {
 		return fmt.Errorf("campaign %s ran model roles this build no longer has; start a new campaign", f.resume)
 	}
-	if state.Analyst == campaign.AnalystJev && f.runADK && state.JevBuild() != jev.ActiveModel() {
+	if state.Analyst == campaign.AnalystJev && f.runADK && !jev.SameBuild(state.JevBuild(), jev.ActiveModel()) {
 		// Each build is ranked against its own baselines, so answers from two
 		// builds cannot share one campaign's targets and reviews.
 		return fmt.Errorf("campaign %s ran Jev build %s, not %s; set %s=%s to resume it", f.resume, state.JevBuild(), jev.ActiveModel(), jev.EnvJevModel, state.JevBuild())

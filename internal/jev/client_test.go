@@ -343,6 +343,8 @@ func TestGatewayMessageFallsBackToTheTruncatedBody(t *testing.T) {
 // receives the OpenRouter one.
 func TestClientDefaultsToLocalOllama(t *testing.T) {
 	t.Setenv(EnvJevModel, "")
+	t.Setenv(EnvJevBaseURL, "")
+	t.Setenv(EnvJevAPIKey, "")
 	t.Setenv(EnvAPIKey, "sk-or")
 	c := NewClientFromEnvironment()
 	if c.endpoint() != OllamaBaseURL+"/systemone" || c.APIKey != localKey {
@@ -351,6 +353,10 @@ func TestClientDefaultsToLocalOllama(t *testing.T) {
 	t.Setenv(EnvJevBaseURL, "http://gpu-box:11434/v1")
 	if c := NewClientFromEnvironment(); c.endpoint() != "http://gpu-box:11434/v1/systemone" || c.APIKey != localKey {
 		t.Errorf("client = %+v, want the named endpoint without the OpenRouter key", c)
+	}
+	t.Setenv(EnvJevModel, Jev113)
+	if c := NewClientFromEnvironment(); c.endpoint() != "http://gpu-box:11434/v1/systemone" || c.APIKey != localKey {
+		t.Errorf("client = %+v, want explicit Jev base URL never to receive the OpenRouter key", c)
 	}
 }
 

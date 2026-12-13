@@ -87,9 +87,9 @@ func TestCanaryUsesTheActiveProfile(t *testing.T) {
 }
 
 func TestSameBuildIgnoresTheLatestTag(t *testing.T) {
-	require.True(t, sameBuild("tev1-16k:latest", "tev1-16k"))
-	require.True(t, sameBuild("tev1-16k", "tev1-16k:latest"))
-	require.False(t, sameBuild("tev1:latest", "tev1-16k"))
+	require.True(t, SameBuild("tev1-16k:latest", "tev1-16k"))
+	require.True(t, SameBuild("tev1-16k", "tev1-16k:latest"))
+	require.False(t, SameBuild("tev1:latest", "tev1-16k"))
 }
 
 // TestTev116kFlagRuleExceptions pins where tev1-16k's review baseline breaks

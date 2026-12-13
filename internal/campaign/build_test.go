@@ -9,7 +9,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/asaf-shitrit/gotorque/internal/agents"
 	"github.com/asaf-shitrit/gotorque/internal/domain"
+	"github.com/asaf-shitrit/gotorque/internal/jev"
 	"github.com/asaf-shitrit/gotorque/internal/version"
 )
 
@@ -205,4 +207,11 @@ func TestReportNamesTheRecordedJevBuild(t *testing.T) {
 	require.Contains(t, RenderMarkdown(state), "Jev cause classification (`typesafe/jev-1.13-20260917`)")
 	state.JevModel = "tev1-16k"
 	require.Contains(t, RenderMarkdown(state), "Jev cause classification (`tev1-16k`)")
+}
+
+func TestAttachJevRecordsStubForStubEvaluator(t *testing.T) {
+	e := &Engine{}
+	e.attachJev(&agents.Set{Jev: jev.Stub{}})
+	require.Equal(t, "stub", e.state.JevModel)
+	require.Equal(t, "stub", e.state.JevBuild())
 }

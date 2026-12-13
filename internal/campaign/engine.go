@@ -591,7 +591,11 @@ func (e *Engine) attachJev(roleSet *agents.Set) {
 	}
 	e.state.Analyst, e.state.Reviewer, e.state.Explorer = AnalystJev, ReviewerJev, ExplorerJev
 	if e.state.JevModel == "" {
-		e.state.JevModel = jev.ActiveModel()
+		if _, stub := roleSet.Jev.(jev.Stub); stub {
+			e.state.JevModel = "stub"
+		} else {
+			e.state.JevModel = jev.ActiveModel()
+		}
 	}
 	// The analyst re-runs every cycle against the same base revision and,
 	// until a candidate is accepted, the same hot functions: caching its

@@ -57,6 +57,7 @@ def main():
     subprocess.run(["go", "build", "-o", tool, os.path.join(HERE, "fnchange.go")], check=True)
     cache = os.path.join(out, "repos")
     fixes = [json.loads(line) for line in open(os.path.join(HERE, "fixes.jsonl"))]
+    skipped = 0
     with open(os.path.join(out, "functions.jsonl"), "w") as fn, open(os.path.join(out, "patches.jsonl"), "w") as pt, open(os.path.join(out, "labels.jsonl"), "w") as lb:
         for fx in fixes:
             d = fetch(cache, fx["repo"], fx["commit"])
@@ -67,16 +68,20 @@ def main():
                 res = subprocess.run([tool, before, after], capture_output=True, text=True)
             if res.returncode != 0:
                 print("skip", fx["id"], file=sys.stderr)
+                skipped += 1
                 continue
             got = json.loads(res.stdout)
             if got["function"] != fx["function"]:
                 print("skip", fx["id"], "changed", got["function"], file=sys.stderr)
+                skipped += 1
                 continue
             for ver in ("before", "after"):
                 fn.write(json.dumps({"id": fx["id"] + "-" + ver, "path": fx["path"], "source": got[ver]}) + "\n")
             patch = "".join(difflib.unified_diff(got["before"].splitlines(True), got["after"].splitlines(True), "a/" + fx["path"], "b/" + fx["path"]))
             pt.write(json.dumps({"id": fx["id"], "hypothesis": HYPOTHESIS[fx["cause"]], "function": fx["function"], "source": got["before"], "patch": patch}) + "\n")
             lb.write(json.dumps({"id": fx["id"], "cause": fx["cause"]}) + "\n")
+    if skipped:
+        sys.exit(f"skipped {skipped} of {len(fixes)} fixes")
 
 
 if __name__ == "__main__":

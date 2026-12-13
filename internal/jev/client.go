@@ -295,7 +295,7 @@ func (c Client) post(ctx context.Context, body []byte) (Response, bool, error) {
 // not knowing.
 func checkBuildAndProvider(resp Response) error {
 	want := ActiveModel()
-	if resp.Model != "" && resp.Model != want && !sameBuild(resp.Model, want) {
+	if resp.Model != "" && resp.Model != want && !SameBuild(resp.Model, want) {
 		return fmt.Errorf("answered by build %q, not the pinned build %q; refusing an answer no baseline or canary was measured against", resp.Model, want)
 	}
 	p, measured := profiles[profileKey(want)]
@@ -309,10 +309,10 @@ func checkBuildAndProvider(resp Response) error {
 	return nil
 }
 
-// sameBuild accepts a gateway that reports the build with a vendor prefix
+// SameBuild accepts a gateway that reports the build with a vendor prefix
 // ("typesafe/jev-1.14") for a requested bare id ("jev-1.14"), or the reverse,
 // and Ollama's default ":latest" tag on either side.
-func sameBuild(got, want string) bool {
+func SameBuild(got, want string) bool {
 	got, want = profileKey(got), profileKey(want)
 	return got == want || strings.HasSuffix(got, "/"+want) || strings.HasSuffix(want, "/"+got)
 }

@@ -26,6 +26,7 @@ func TestAttachJevPreflightsTheGateway(t *testing.T) {
 		_, _ = w.Write([]byte(`{"answers":{"ok":{"type":"boolean","probability":1}}}`))
 	}))
 	defer srv.Close()
+	t.Setenv(jev.EnvJevModel, "")
 	t.Setenv(jev.EnvJevBaseURL, srv.URL)
 	// This stub answers every question with the same fixed probability, so
 	// Preflight's canary and release-date checks see drift against jev's
@@ -77,6 +78,9 @@ func TestRequireJevCampaignKeepsTheBuild(t *testing.T) {
 	require.ErrorContains(t, err, jev.EnvJevModel+"="+jev.Jev113)
 
 	jevState.JevModel = jev.Tev116k
+	require.NoError(t, requireJevCampaign(jevState, f))
+
+	t.Setenv(jev.EnvJevModel, jev.Tev116k+":latest")
 	require.NoError(t, requireJevCampaign(jevState, f))
 
 	t.Setenv(jev.EnvJevModel, jev.Jev113)
