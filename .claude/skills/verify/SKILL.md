@@ -11,8 +11,8 @@ Unit tests alone don't show that a campaign still runs, measures and judges corr
 
 ```sh
 git fetch -q origin
-git diff --stat "$(git merge-base origin/main HEAD)"   # commits plus uncommitted edits
-git status --short                                      # new files the diff leaves out
+git diff --stat --merge-base origin/main   # commits plus uncommitted edits
+git status --short                         # new files the diff leaves out
 ```
 
 ## 2. Run the gates
@@ -25,25 +25,28 @@ go test -race ./...
 make crap-check
 ```
 
+Run them in the background: `internal/campaign` alone takes two to seven minutes, depending on load. If lint stops with `could not load export data`, the installed Go is newer than the pinned linter can read and nothing was checked. Use the version on the `go` line of `go.mod`: `GOTOOLCHAIN=go1.26.5 make lint`.
+
 While iterating, narrow it: `go test ./internal/policy/ -run TestEvaluate -v`.
 
 ## 3. Run a campaign
 
-Neither run needs a model or an API key. Both clone gojq into a temporary directory and print where the logs are.
+No run needs a model or an API key. Each clones gojq into a temporary directory and prints where the logs are.
 
 | Changed | Run |
 | --- | --- |
 | `internal/orchestrator`, `internal/agents`, `internal/jev`, `internal/discovery`, `internal/profile`, `internal/workload`, `internal/manifest`, `internal/cli`, `targets/` | `.claude/skills/verify/scripts/smoke.sh` |
 | `internal/campaign`, `internal/policy`, `internal/candidate`, `internal/runner`, `internal/toolchain`, or anything that builds, measures or judges a candidate | `.claude/skills/verify/scripts/smoke.sh null` |
-| Only docs | neither; `go test ./internal/manifest/` checks the example in `docs/target-manifest.md` |
+| Resume, saved state or the campaign store | `.claude/skills/verify/scripts/smoke.sh resume` as well |
+| Only docs | none; `go test ./internal/manifest/` checks the example in `docs/target-manifest.md` |
 
-**The plain run says little about judging.** It is what CI runs, but the stub's only patch never applies, so nothing is built or measured. `smoke.sh null` takes a candidate that changes no code all the way through, so the only right answers are "inconclusive" or, on a noisy machine, a timing rejection. Its exit code says which:
+**The plain run says little about judging.** It is what CI runs, but the stub's only patch never applies, so nothing is built or measured. `smoke.sh null` takes a candidate that changes no code all the way through, then a candidate that breaks a gojq test, which the test gate must reject. It prints every reading. Its exit code says:
 
-- `0`: measured and not accepted. Good.
-- `1`: broken. It was accepted (a false accept, the worst bug this project can have), never reached measurement, or the campaign did not complete.
-- `3`: identical code was rejected as slower. Rerun once the machine is idle. If it repeats, run the same script on `origin/main` in a separate worktree: if that passes, your change caused it.
+- `0`: the no-op was measured and not accepted, and the broken candidate was rejected by the tests. Good.
+- `1`: broken. The `FAILED` line says how: a false accept is the worst bug this project can have.
+- `3`: everything but the timing passed, and identical code was rejected as slower or bigger in memory. Rerun once when `uptime` shows a load below about 0.7 per CPU. If the machine stays busy, report the timing as not verified, not as passed. If it repeats on a quiet machine, run the script in a worktree of `origin/main`: if that passes, your change caused it.
 
-For a resume or state change, also stop a campaign partway and continue it with `--resume <dir> --adk-stub`.
+**Exit 0 is not proof.** The no-op has no target and no model answers, so the script cannot see code that depends on them, and a small bias can stay under the thresholds. Read the printed readings: identical code should have the same binary size and memory within about 1%, while one workload's wall time can be several percent off from noise alone. Explain readings that all lean one way.
 
 Never run `--adk` for this (it spends OpenRouter credit), and never run a campaign on a target listed in `targets/HELDOUT.md`.
 
