@@ -53,6 +53,13 @@ what CI runs. `--adk` is the optimizer model via OpenRouter plus Jev; it needs
 `OPENROUTER_API_KEY` (see `.env`, gitignored), spends tokens, and by default
 expects Ollama serving `tev1-16k` locally for Jev (ADR 0049).
 
+## Verifying a change
+
+Run the `verify` skill (`.claude/skills/verify/SKILL.md`) before opening or
+updating a pull request. It picks the checks from the diff, including a campaign
+that takes a no-op candidate through build, tests, measurement and policy, which
+the `--adk-stub` run in CI never does: its patch does not apply.
+
 ## Lint gates
 
 `.golangci.yml` enables a curated best-practice set on top of `standard`
